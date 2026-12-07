@@ -90,7 +90,8 @@ SUPPORTED_PLATFORMS = tuple(PLATFORM_SUFFIX)
 # 빌드 인자(build_images.py), key(이 파일), tools/check_host.sh(--print-value)가 이 목록을 읽는다.
 # 외부 이미지는 index digest라 넣지 않는다. 미러는 arm64 패키지가 ports.ubuntu.com 계열에만 있어 갈린다
 # (KEY_EXCLUDED_ARGS라 key에는 어느 플랫폼 값도 들어가지 않는다).
-PLATFORM_DEPENDENT_NAMES = ("UBUNTU_APT_MIRROR",)
+# GZ_SIM_VERSION은 OSRF apt의 amd64와 arm64 색인에 올라온 libgz-sim8 판이 달라 갈린다(값과 합치는 조건은 versions.env).
+PLATFORM_DEPENDENT_NAMES = ("UBUNTU_APT_MIRROR", "GZ_SIM_VERSION")
 # platform.machine() -> 플랫폼
 MACHINE_PLATFORMS = {
     "x86_64": "linux/amd64",
