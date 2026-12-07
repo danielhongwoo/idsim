@@ -31,7 +31,7 @@ ubuntu:24.04 -> xrce-agent
 | 이미지 | 베이스 | 들어가는 것 | 크기 (실측) |
 | --- | --- | --- | --- |
 | `ros-base` | Ubuntu 24.04 (digest 고정) | ROS 2 Jazzy, CycloneDDS rmw, 공통 도구. `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` 고정 | 838MB |
-| `sim-base` | `ros-base` | OSRF 저장소의 Gazebo Harmonic, PX4-gazebo-models의 모델과 월드, 센서 설정 파일(`/opt/px4-gz`), gz-gui의 가상 화면용 `tigervnc-standalone-server`, `websockify`, `xauth`(apt)와 noVNC 정적 파일(novnc deb에서 꺼낸 `/usr/share/novnc`. novnc를 apt로 설치하면 nodejs 등이 따라와 쓰지 않는다) | 2.97GB에 가상 화면 레이어 11.2MB를 더한 값(`docker history` 실측. 더한 뒤 이미지 전체 크기는 따로 재지 않았다) |
+| `sim-base` | `ros-base` | OSRF 저장소의 Gazebo Harmonic, PX4-gazebo-models의 모델과 월드, 센서 설정 파일(`/opt/px4-gz`), gz-gui의 가상 화면용 `tigervnc-standalone-server`, `python3-websockify`, `xauth`(apt)와 noVNC 정적 파일(novnc deb에서 꺼낸 `/usr/share/novnc`. novnc를 apt로 설치하면 nodejs 등이 따라와 쓰지 않는다) | 2.97GB에 가상 화면 레이어 9.9MB를 더한 값(`docker history` 실측. 더한 뒤 이미지 전체 크기는 따로 재지 않았다) |
 | `px4` | `sim-base` | PX4 SITL 빌드 결과물(`px4` 바이너리, 시작 스크립트), idsim용 `px4-rc.mavlink`와 airframe `.post` 훅. 빌드 도구와 소스는 최종 이미지에 없다 | 3.06GB |
 | `ros-ws` | `ros-base` | px4_msgs, px4_ros_com, ros_gz_bridge, colcon, clang-tidy-18, clang-format-18. 이 프로젝트의 소스는 이미지에 넣지 않고 실행 시 `/opt/idsim`에 마운트한다. Gazebo 서버는 없다 | 1.99GB |
 | `xrce-agent` | Ubuntu 24.04 (digest 고정) | Micro XRCE-DDS Agent. ROS 없음 | 153MB |
