@@ -13,7 +13,7 @@
 #     GZ_RELEASE          Gazebo release 이름. 예: harmonic -> apt 패키지 gz-harmonic
 #     PX4_GZ_MODELS_REF   PX4-gazebo-models 커밋 SHA(40자리 전체)
 #     GZ_APT_KEY_FPR      OSRF apt 서명 key의 주 key 지문(40자리 16진수)
-#     GZ_SIM_VERSION      기대하는 gz-sim upstream 버전. 예: 8.15.0 (deb revision 없이)
+#     GZ_SIM_VERSION      기대하는 gz-sim upstream 버전. 예: 8.16.0 (deb revision 없이). 플랫폼별 값이다
 #   versions.env는 이 파일이 만들지 않는다. 값이 비면 빌드가 실패한다.
 # - ros-base는 Ubuntu 24.04(noble), amd64 또는 arm64, root 사용자이며 apt를 쓸 수 있다.
 #   curl, git, gnupg 유무는 가정하지 않고 여기서 설치한다.
@@ -112,9 +112,9 @@ RUN test -n "${GZ_RELEASE}" || { echo "GZ_RELEASE is empty" >&2; exit 1; } \
 #      버전인지 단정한다. docs/interface.md 시간 기준 절이 이 판의 소스 행을 근거로 쓴다.
 #      - 패키지: libgz-sim<major>. major는 GZ_SIM_VERSION의 첫 자리에서 얻는다(harmonic은 8).
 #        GZ_RELEASE와 major가 어긋나면 패키지가 없어 dpkg-query가 실패한다.
-#      - dpkg 판은 <upstream>-<revision>이다(예: 8.15.0-1~noble). revision은 패키징 재빌드와
+#      - dpkg 판은 <upstream>-<revision>이다(예: 8.16.0-1~noble). revision은 패키징 재빌드와
 #        배포판 접미사라 소스가 같으므로 비교에서 뺀다. "<GZ_SIM_VERSION>-" 접두로 비교해
-#        8.15.0이 8.15.0.1이나 8.15.01과 맞지 않게 한다. epoch가 붙으면 맞지 않아 실패한다.
+#        8.16.0이 8.16.0.1이나 8.16.01과 맞지 않게 한다. epoch가 붙으면 맞지 않아 실패한다.
 #      - GZ_SIM_VERSION은 X.Y.Z 형식만 받는다(deb 판 전체를 넣는 실수를 막는다).
 RUN test -n "${GZ_SIM_VERSION}" || { echo "GZ_SIM_VERSION is empty (versions.env 확인)" >&2; exit 1; } \
  && printf '%s\n' "${GZ_SIM_VERSION}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' \
@@ -123,7 +123,7 @@ RUN test -n "${GZ_SIM_VERSION}" || { echo "GZ_SIM_VERSION is empty (versions.env
  && ver="$(dpkg-query -W -f='${Version}' "${pkg}")" \
  && echo "${pkg} installed=${ver} expected=${GZ_SIM_VERSION}-*" \
  && case "${ver}" in "${GZ_SIM_VERSION}"-*) ;; \
-      *) echo "${pkg} 설치 판 ${ver}이 versions.env의 GZ_SIM_VERSION=${GZ_SIM_VERSION}과 다르다. OSRF apt에 새 판이 올라왔다. versions.env를 올리고 docs/interface.md 시간 기준 절의 SimulationRunner.cc 행 번호를 다시 확인하라" >&2; exit 1 ;; esac
+      *) echo "${pkg} 설치 판 ${ver}이 versions.env의 GZ_SIM_VERSION=${GZ_SIM_VERSION}과 다르다. OSRF apt의 판이 바뀌었다. 이 값은 플랫폼별이다(versions.env의 GZ_SIM_VERSION과 GZ_SIM_VERSION_ARM64 중 이 빌드 플랫폼의 줄). 그 줄을 올리고 docs/interface.md의 시간 기준 절(SimulationRunner.cc 행 번호)과 좌표계 절(gz-sim Util.cc, NavSat.cc와 gz-math SphericalCoordinates.cc 행 번호)을 다시 확인하라" >&2; exit 1 ;; esac
 
 # 2. PX4-gazebo-models를 고정 커밋으로 받는다.
 #    https://github.com/PX4/PX4-gazebo-models

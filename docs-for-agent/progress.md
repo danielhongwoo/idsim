@@ -13,9 +13,8 @@
 ## 다음 작업
 
 1. Phase 2 착수 전 설계 토론("Phase 2와 3 전에 정할 것"의 첫 항목).
-2. SITL 전용 가정 문서화의 후속.
-   - 지상에서 구독하므로 링크 단절 중 `MissionEvent`(RELIABLE KEEP_LAST 10) 유실 여부를 Phase 2 계약 고정 전에 확인한다(ros2-engineer).
-3. 지상 링크의 Zenoh 구성 실험과 설계 토론(architect, ros2-engineer, ops-service-engineer). 기체마다 DDS 도메인을 나누고 그 사이를 Zenoh로 이어 `ExecuteMission`, `VehicleState`, `MissionEvent`만 건네는 구성을 시뮬레이션에 넣는다(`docs/roadmap.md` Phase 3의 선행 항목. 설계는 `docs/architecture.md`에 있고 compose는 아직 스택에 도메인 하나다). `/clock`, 표적 상태, 정답 pose의 공급 도메인, 도메인 ID와 기체별 Agent 포트의 파생 규칙을 함께 정한다. Agent를 기체마다 하나씩 두는 변경도 이 항목에 넣는다. Jazzy와 CycloneDDS에서의 bridge 버전 호환, 손실 링크 위의 action 동작(feedback 유실, 취소 지연)을 확인한다. 링크 단절 중 미션의 동작(계속 또는 중단, 재연결 뒤의 정합, 단절과 이탈의 구분)은 방식과 별개로 계약에서 정한다.
+2. Zenoh 실험 결과의 계약 반영(architect). 중복 goal id 요청을 접수하지 않는 결정안(아래 "지상 링크 결정안")과 `MissionEvent` 접수 사건 유실, 단절 중 끝난 미션의 결과, action 내부 토픽 type hash, 지상 노드의 시간 기준을 `VehicleState`와 `MissionEvent` 고정 전에 정한다. 사용자 승인과 "미해결 사항"의 질문이 먼저다.
+3. 지상 링크의 Zenoh 구성(architect, ros2-engineer, ops-service-engineer, devops-engineer). bridge 버전과 DDS 설정, 기동 순서와 재시작 묶음, allow 목록, router 위치는 정하지 않았다. 기체마다 DDS 도메인을 나누고 그 사이를 Zenoh로 이어 `ExecuteMission`, `VehicleState`, `MissionEvent`만 전달하는 구성을 시뮬레이션에 넣는다(`docs/roadmap.md` Phase 3의 선행 항목. 설계는 `docs/architecture.md`에 있고 compose는 아직 스택에 도메인 하나다). `/clock`, 표적 상태, 정답 pose의 공급 도메인, 도메인 ID와 기체별 Agent 포트의 파생 규칙을 함께 정한다. Agent를 기체마다 하나씩 두는 변경도 이 항목에 넣는다. 링크 단절 중 미션의 동작(계속 또는 중단, 재연결 뒤의 정합, 단절과 이탈의 구분)은 방식과 별개로 계약에서 정한다. 단절 중과 재연결 뒤의 cancel, 손실 링크 위의 action 동작(feedback 유실, 취소 지연)은 확인하지 않았다.
 
 ## 운영 규칙
 
@@ -45,21 +44,31 @@
 - 실기체 검증(실기체 기록물 리플레이, HITL, 지상 시험, 비행 시험, 실기체 조건 모사 시나리오)은 하드웨어 사양이 정해질 때까지 계획에 넣지 않는다.
 - CI와 판정의 기준은 x86_64 Linux runner와 arm64 Linux runner 둘이다. Apple Silicon Mac(arm64)은 개발 호스트이고 container runtime은 OrbStack 기준이다. companion computer용 arm64 이미지는 정하지 않았다.
 - GPS는 항상 쓸 수 있다고 가정한다. GPS 없는 비행은 범위 밖이다. 비행 중 GPS 상실 시의 동작은 정하지 않았고 확인하지도 않았다.
-- 지상 링크(지상국과 기체 사이의 무선 구간)는 DDS가 아니라 Zenoh로 잇는다. 기체의 ROS 2 버스는 기체 안에 머문다. Zenoh의 구성(bridge 종류, 건네는 토픽의 제한, router 위치)은 실험 뒤에 정한다.
+- 지상 링크(지상국과 기체 사이의 무선 구간)는 DDS가 아니라 Zenoh로 잇는다. 기체의 ROS 2 버스는 기체 안에 머문다. Zenoh의 구성(bridge 종류, 전달하는 토픽의 제한, router 위치)은 실험 뒤에 정한다.
 - `MissionEvent`를 지상에서 구독한다. 지상의 어느 컴포넌트가 구독하는지와 기록기의 위치는 정하지 않았다.
-- Zenoh bridge가 `ExecuteMission` action과 `VehicleState`, `MissionEvent` 두 토픽을 건네는지 이른 확인 항목(`docs/roadmap.md` Phase 2 항목 7)을 유지한다.
+- Zenoh bridge가 `ExecuteMission` action과 `VehicleState`, `MissionEvent` 두 토픽을 전달하는 것은 조건부로 확인했다(`VehicleState`는 임시 발행자로만 보았다. 조건과 계약에 닿는 예외는 `docs/tech/zenoh.md`). `docs/roadmap.md` Phase 2 항목 7은 계약 고정 전에 정할 것의 목록이고, 정한 것이 bridge를 거쳐 전달되는지는 고정 전에 다시 확인한다.
 
 ## 미해결 사항
 
 사용자가 미룬 것.
 
-- 실기체 적용 범위: 다음을 할지와 언제 할지를 사용자가 정한다. field 시간 모드(`/clock` 없는 실행과 `UXRCE_DDS_SYNCT=1`), 배치 경계(계약 밖에 무엇이 지상 링크를 넘는지, 기록기와 표적 추적기의 위치), `stack.json` 기체 항목의 식별값과 SITL 배치값 분리, 현장용 DDS 설정, FMU(NuttX)의 식별 설정.
+- 실기체 적용 범위: 다음을 할지와 언제 할지를 사용자가 정한다. field 시간 모드(`/clock` 없는 실행과 `UXRCE_DDS_SYNCT=1`), 배치 경계(계약 밖에 무엇이 지상 링크로 전달되는지, 기록기와 표적 추적기의 위치), `stack.json` 기체 항목의 식별값과 SITL 배치값 분리, 현장용 DDS 설정, FMU(NuttX)의 식별 설정.
 - `world.origin.alt`의 datum(AMSL 또는 타원체 고)을 정하지 않았다. 아래 고도 제한과 함께 정한다(상하한의 기준 높이가 datum에 달려 있다).
 - gz-gui 가상 화면의 접근 제한: noVNC 포트(127.0.0.1의 6080 + k)는 비밀번호가 없고 websockify는 WebSocket의 Origin을 검사하지 않는다. 그 호스트에 로그인한 사용자와 그 호스트의 브라우저가 연 웹 페이지가 화면에 붙어 GUI를 조작할 수 있다(재현하지 않았다). 개발용 화면으로 받아들일지, 실행마다 만드는 비밀번호나 token으로 막을지 사용자가 정한다.
 - 고도 제한: 미션 고도에 상하한이 없다(TAKEOFF `height_m`은 양수만, GOTO z와 offset z는 좌표 상한만, 음수 허용). TRACK_ENTITY setpoint z는 실행 중 검사가 없고 PX4 `GF_MAX_VER_DIST`도 꺼져 있다(v1.17.0 기본 0). 범위 값과 두 겹(미션 검증, PX4 geofence)을 사용자가 정한다.
+- Zenoh 지상 링크 실험에서 나온 질문(근거는 `docs/tech/zenoh.md`).
+  - 중복 goal id 요청을 접수하지 않는 결정안(Phase 1에 고정한 수락 정책의 변경)을 승인할지, 구현과 그 뒤의 실측(개발 호스트에서 50회 남짓)을 Phase 2 완료 전에 할지 완료 기준과 떼어 따로 할지. 전자이면 지상의 `MissionEvent` 중복이 보일 때 `MissionEvent` 고정이 그 처리 뒤로 밀린다.
+  - upstream(zenoh-plugin-ros2dds) 보고를 누가, 언제, 어느 계정으로 하는지, 프로젝트의 구성과 로그를 공개 issue에 어디까지 실을지, 기존 issue #702에 덧붙일지 새로 낼지.
+  - 지상이 `MissionEvent`를 빠짐없이 받아야 하는지. 그렇다면 bridge 너머의 구독이 맺어졌음을 goal 전에 확인하는 방법을 계약에 둘지, 접수 사건의 유실을 허용하고 action을 유일한 정본으로 둘지.
+  - 지상 링크가 끊긴 동안 끝난 미션의 결과를 지상이 어떻게 알아야 하는지(재연결 뒤 result를 다시 물을 수 있는 기간, 기체 쪽 결과 보관 기간, 사건의 TRANSIENT_LOCAL 재전달). `VehicleState`에 미션 상태와 마지막 결과를 싣는 안은 제안 단계다. 지금 계약은 TRANSIENT_LOCAL을 쓰지 않는다.
+  - 지상에 `/clock`을 전달할지, 지상 노드(Fleet Manager, 수집기 쪽)의 시간 기준을 무엇으로 할지(실기체에서 `/clock`이 없을 때 포함). 제안 단계이고 결정하지 않았다.
+  - bridge 버전(1.9.0, 1.10.x, 또는 upstream 수정판 PR #705(열림, #702와 #703을 고침)를 기다리거나 쓰는 것), 배포물(공식 Docker 이미지와 릴리스 바이너리), 고정할 곳(`docker/versions.env` 등), 1.10.x를 쓸 때 bridge 전용 CycloneDDS 설정을 둘지(lo만 또는 interface 이름을 적음), bridge를 기체 쪽 노드보다 나중에 띄우는 순서 제약을 둘지.
+  - action 내부 토픽의 type hash가 bridge에서 달라지는 것을 type hash 기반 계약 검사에서 어떻게 다룰지.
+  - 위 구성 문제를 Phase 3의 "Zenoh의 구성"에서 다룰지, Phase 2 항목 7(계약 고정 전에 정할 것)에서 다룰지.
 
 main 머지 뒤 확인할 것.
 
+- amd64(gz-sim 8.16.0)에서 viz 프로필의 GUI 생존과 skin 없는 Actor의 렌더링을 `docs/roadmap.md` Phase 1 수동 확인 절차(loop false Actor, dynamic_pose 구독)로 다시 확인한다. 확인한 조건은 gz-sim 8.15.0, gz-gui 8.4.0이고 amd64 새 이미지는 gz-sim 8.16.0이다(gz-gui 등 다른 gz 라이브러리의 판은 CI 로그로 확인). 8.16.0은 skin 없는 Actor의 렌더링 생성 경로를 바꿨다(gz-sim `src/rendering/SceneManager.cc`)(sim-engineer).
 - arm64 runner의 `sitl` 판정 확인: 판정 상수는 amd64에서 보정했다. arm64 runner에서는 build workflow 수동 실행(입력 `sitl`)으로 `run_sitl.sh --stack 0` 1회 통과(21 passed, 판정 구간 RTF 1.000)만 보았다. 새 key가 GHCR에 올라간 뒤 `sitl (arm64)` job의 결과(RTF, 목표 15분)와 반복 실행의 흔들림을 확인한다.
 - gz-gui 화면 방식의 Linux 확인: 가상 화면 방식(Xvnc와 noVNC)은 Apple Silicon Mac(OrbStack, XQuartz 설치됨)에서만 돌려 보았다. x86_64 Linux에서 host 방식(`gz_gui.sh`를 함수로 나눈 뒤 다시 돌리지 않았다)과 virtual 방식(`IDSIM_GZ_GUI_DISPLAY=virtual`), 원격 호스트의 `ssh -L` 포트 전달을 1회씩 확인한다. `/tmp/.X11-unix`가 없는 호스트(XQuartz 없는 Mac)에서 `tools/sim_stack.sh`가 빈 디렉터리를 만들어 넘기는 분기는 `IDSIM_X11_SOCKET_DIR`을 손으로 준 조건으로만 보았다(sim-engineer, devops-engineer).
 - 표준 빌드 경로의 gz-gui 확인: 가상 화면은 `idsim/sim-base:vizexp` 태그로 빌드한 이미지를 gz-gui 서비스에만 넣어 확인했다. `build_images.py --mode load` 뒤 `tools/sim_stack.sh up --viz` 그대로는 돌리지 않았다(devops-engineer).
@@ -70,7 +79,8 @@ main 머지 뒤 확인할 것.
 - `idsim_common/vehicle_command.hpp` 주석의 MAVLink 재송출 문장에 소스 행(v1.17.0 `COMMAND_LONG.hpp` 82-96행)을 적는다(ros2-engineer). `gz_server.sh` 머리 주석의 "문자열 그대로 넘긴다"를 고친다(sim-engineer).
 - `docs/interface.md` "시간 기준" 절의 FIFO 근거 문장은 `vehicle_command` queue에서 구독자가 뒤처지면 오래된 명령을 잃는다고 적는다. 그 경우가 DISARMED 확인의 논증에 무슨 뜻인지(arm이 유실되면 기체는 DISARMED다)를 덧붙일지 정한다. 고정 절이다(architect).
 - `config/px4/sitl_params.env`: `UXRCE_DDS_SYNCT` 주석의 날짜 "(2026-11-10 결정)"을 지운다. `COM_RC_IN_MODE` 항목의 "추측: ... px4-out 단계에서 실측하고, 막히면 1로 되돌린다"가 지금도 유효한지 보고 고친다(px4-engineer). 주석을 고치면 gen_compose golden의 sha256이 바뀐다.
-- `docker/versions.env`의 `GZ_SIM_VERSION` 주석은 버전을 바꿀 때 "시간 기준" 절의 행 번호만 다시 보라고 한다. "좌표계" 절에도 gz-sim과 gz-math의 행 번호가 있다. gz-math 버전은 기록도 대조도 없다(devops-engineer, sim-engineer).
+- gz-math 버전은 기록도 대조도 없다. `docs/interface.md` 좌표계 절의 gz-math 행 번호는 gz-sim 판이 끌어오는 gz-math(지금 7.7.0)를 가정한다(devops-engineer, sim-engineer).
+- OSRF apt의 noble arm64 색인에 gz-sim 8.16.0이 올라오면 `docker/versions.env`의 `GZ_SIM_VERSION_ARM64`를 지우고 `tools/ci/image_keys.py`의 `PLATFORM_DEPENDENT_NAMES`에서 `GZ_SIM_VERSION`을 빼 한 값으로 합친다. 그때까지 amd64(8.16.0)와 arm64(8.15.0)의 Gazebo 버전이 다르다(확인일 2026-12-07, devops-engineer).
 
 테스트 보강.
 
@@ -110,6 +120,12 @@ Phase 2와 3 전에 정할 것.
 - Gazebo 기반 표적 생산자(확장 항목).
 - gz-gui 생존 확인 자동화(플래키가 보일 때).
 - Phase 3: Fleet 재시작 복구 경로, 이탈 기체 goal 재배분 한 번, 주기 하한 계약이 필요한 토픽 목록(px4-engineer), lockstep 반대 방향(PX4가 느릴 때 Gazebo가 기다리는지).
+
+## 지상 링크 결정안
+
+Zenoh bridge에 대해 확인한 성질(범위, 한계, 확인 수준)은 `docs/tech/zenoh.md`에 있다. 실험 경위와 실측값은 PR #70과 `docs/tech/zenoh.md`를 넣은 PR의 본문에 있고, 보고서 원본과 원시 로그는 저장소 밖 한 PC에만 있다(`/Users/daniel/Library/Application Support/Claude/side-session-notes/local_c8ac02d7-85f5-465a-81ea-b759c83115ec/zenoh-bridge-check/`). 아래 결정안이 계약에 반영되면 이 절을 지운다.
+
+- Executor 종료의 결정안(architect, 사용자 승인 대기, 문서와 코드에 반영하지 않음). 이미 접수한 goal id로 다시 온 요청을 접수하지 않는다(rejected 응답). 이것은 고정된 수락 정책의 변경이라 변경 절차(`docs/architecture.md`)를 탄다. 구현 뒤 실측(route가 다시 만들어지는 두 경로 각 10회, 실행 중 지상 client 재기동 각 5회를 1.10.2와 1.9.0에서)에서 죽는 회차가 있으면 결정을 다시 연다. 이 방어를 넣은 뒤 지상이 받는 응답(accepted 또는 rejected)과, 지상이 받는 `MissionEvent`가 goal마다 접수 하나와 종료 하나인지는 [미확인](저장소 DDS 설정 조합 2회에서 같은 goal id의 접수 사건이 두 번 왔다).
 
 ## 새 개발 PC에서 시작할 때
 

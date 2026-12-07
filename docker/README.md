@@ -42,7 +42,7 @@ ubuntu:24.04 -> xrce-agent
 - 모델 파일은 `sim-base` 한 곳에만 둔다. Gazebo 서버와 PX4가 같은 절대 경로로 모델을 열어야 하는데, 둘 다 `sim-base` 위에 있으면 경로가 저절로 일치한다.
 - `xrce-agent`는 자체 Fast-DDS를 소스 빌드하므로, ROS가 가져오는 다른 Fast-DDS와 섞이지 않게 ROS 없는 베이스에 둔다.
 
-각 이미지는 빌드에 쓴 버전을 `IDSIM_BUILD_*` 환경변수로 남긴다. 스모크 images가 이 값을 `versions.env`와 대조해, 이미지를 다시 빌드하지 않은 채 버전만 올린 상태를 잡아낸다.
+각 이미지는 빌드에 쓴 버전을 `IDSIM_BUILD_*` 환경변수로 남긴다. 스모크 images가 이 값을 `versions.env`의 이 호스트 플랫폼 값(`image_keys.py --print-value`)과 대조해, 이미지를 다시 빌드하지 않은 채 버전만 올린 상태를 잡아낸다.
 
 ## 컨테이너 구성 (생성되는 compose)
 
@@ -124,11 +124,11 @@ python3 tools/ci/image_keys.py --explain px4
 두 아키텍처가 같은 Dockerfile, `docker-bake.hcl`, 스크립트를 쓴다. 아키텍처별 사본을 두지 않는다. 갈리는 것은 다음뿐이며 모두 한 곳에 모은다.
 
 - 빌드 플랫폼: `docker-bake.hcl`에는 `platforms`를 두지 않는다. `build_images.py`가 호스트 아키텍처(`platform.machine()`, `--platform`으로 바꿀 수 있다)로 플랫폼을 정해 모든 모드에서 bake에 `--set *.platform=<플랫폼>`을 준다. x86_64 호스트는 `linux/amd64`, arm64 호스트(Apple Silicon Mac 포함)는 `linux/arm64`다. 다른 아키텍처를 emulation(QEMU)으로 빌드하거나 돌리지 않는다.
-- `versions.env`의 값: 플랫폼에 따라 값이 다른 줄은 amd64 값을 접미사 없는 이름에, arm64 값을 `<이름>_ARM64`에 두고 `tools/ci/image_keys.py`의 `PLATFORM_DEPENDENT_NAMES`에 등록한다. 지금은 apt 미러(`UBUNTU_APT_MIRROR`, `UBUNTU_APT_MIRROR_ARM64`) 하나다. 한 줄이라도 없으면 어느 호스트에서든 key 계산과 빌드가 멈추고 단위 테스트가 실패한다.
+- `versions.env`의 값: 플랫폼에 따라 값이 다른 줄은 amd64 값을 접미사 없는 이름에, arm64 값을 `<이름>_ARM64`에 두고 `tools/ci/image_keys.py`의 `PLATFORM_DEPENDENT_NAMES`에 등록한다. 지금은 apt 미러(`UBUNTU_APT_MIRROR`, `UBUNTU_APT_MIRROR_ARM64`)와 gz-sim 버전(`GZ_SIM_VERSION`, `GZ_SIM_VERSION_ARM64`) 둘이다. gz-sim은 OSRF apt의 amd64와 arm64 색인에 올라온 판이 달라 갈려 있고, 합치는 조건은 `versions.env`의 주석에 있다. 한 줄이라도 없으면 어느 호스트에서든 key 계산과 빌드가 멈추고 단위 테스트가 실패한다.
 - 외부 이미지(`UBUNTU_IMAGE`, `LICHTBLICK_IMAGE`, `LINT_*`)는 multi-arch index digest로 고정한다. 한 줄이 두 플랫폼을 함께 고정하고 docker가 호스트에 맞는 manifest를 고른다. 갱신할 때도 index digest(`docker buildx imagetools inspect <이미지>:<태그>`의 맨 위 `Digest`)를 적는다.
 - Dockerfile 안의 apt 아키텍처는 `dpkg --print-architecture`로 얻는다(ROS, OSRF 저장소 줄).
 
-이미지 key는 플랫폼과 무관하게 이미지마다 하나다. 빌드 호스트는 key 재료가 아니고, 플랫폼별 값은 모든 플랫폼의 값이 재료에 들어간다(arm64 값만 바꿔도 key가 바뀐다. 미러는 어느 플랫폼 값도 key에 들어가지 않는다). 그래서 같은 commit이면 amd64와 arm64 호스트에서 `tools/ci/image_keys.py`의 결과와 `stack.json`의 이미지 태그가 같다.
+이미지 key는 플랫폼과 무관하게 이미지마다 하나다. 빌드 호스트는 key 재료가 아니고, 플랫폼별 값은 모든 플랫폼의 값이 재료에 들어간다(arm64 값만 바꿔도 key가 바뀐다. 미러는 어느 플랫폼 값도 key에 들어가지 않고, `GZ_SIM_VERSION`은 두 값이 모두 들어간다). 그래서 같은 commit이면 amd64와 arm64 호스트에서 `tools/ci/image_keys.py`의 결과와 `stack.json`의 이미지 태그가 같다.
 
 CI와 registry
 
@@ -309,7 +309,7 @@ tools/sim_stack.sh up --viz --stack 1
 
 ## 버전을 올릴 때
 
-1. `versions.env`의 값을 바꾼다. PX4 태그를 올리면 `PX4_MSGS_REF`도 같은 릴리스 브랜치의 커밋으로 함께 올린다.
+1. `versions.env`의 값을 바꾼다. 플랫폼별 줄(`GZ_SIM_VERSION`과 `_ARM64`)은 해당 플랫폼 줄을 바꾼다. PX4 태그를 올리면 `PX4_MSGS_REF`도 같은 릴리스 브랜치의 커밋으로 함께 올린다.
 2. 이미지를 다시 빌드한다.
 3. `run_smoke.sh images`로 이미지 버전과 `versions.env`가 일치하는지 확인한다(ros-ws의 PyYAML과 `LINT_PYYAML_VERSION` 대조 포함).
 4. PX4 태그를 올렸다면 `docker/Dockerfile.px4`의 `sha256sum -c` 줄이 빌드에서 실패한다. 이것은 의도된 것이다. 상류 `ROMFS/px4fmu_common/init.d-posix/px4-rc.mavlink`를 새 태그에서 받아 `docker/px4/px4-rc.mavlink`와 비교하고(GCS, API 링크 정의와 포트 식이 바뀌었는지), idsim 파일을 맞춘 뒤 새 상류 파일의 sha256(`sha256sum`)으로 그 줄을 바꾼다. 상류에 `.post`가 있는 gz airframe이 생겨도 빌드가 실패하므로 같은 때에 본다. 검토는 px4-engineer다.
