@@ -223,7 +223,7 @@ PY
   fi
 }
 check_s0() {
-  local gz_major img py
+  local gz_major gz_sim_version img py
   case "$GZ_RELEASE" in
     harmonic) gz_major=8 ;;
     garden) gz_major=7 ;;
@@ -235,7 +235,10 @@ check_s0() {
   s0_expect idsim/px4:local PX4_TAG "$PX4_TAG"
   s0_expect idsim/sim-base:local GZ_RELEASE "$GZ_RELEASE"
   s0_expect idsim/sim-base:local PX4_GZ_MODELS_REF "$PX4_GZ_MODELS_REF"
-  s0_expect idsim/sim-base:local GZ_SIM_VERSION "$GZ_SIM_VERSION"
+  # GZ_SIM_VERSION은 플랫폼별 값이라 이 호스트 플랫폼의 값(versions.env의 접미사 없는 줄 또는 _ARM64 줄)과 대조한다
+  gz_sim_version="$(python3 tools/ci/image_keys.py --print-value GZ_SIM_VERSION)" \
+    || { echo "FAIL 이 호스트 플랫폼의 GZ_SIM_VERSION을 읽지 못했다(tools/ci/image_keys.py --print-value)" >&2; return 1; }
+  s0_expect idsim/sim-base:local GZ_SIM_VERSION "$gz_sim_version"
   # 생성기(ros-ws의 PyYAML)와 lint job의 단위 테스트(LINT_PYYAML_VERSION)가 같은 PyYAML을 쓰는지
   py="$(docker run --rm --entrypoint python3 idsim/ros-ws:local -c 'import yaml; print(yaml.__version__)' 2>/dev/null || true)"
   if [ "$py" = "$LINT_PYYAML_VERSION" ]; then

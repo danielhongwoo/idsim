@@ -252,6 +252,18 @@ def test_every_platform_has_all_values():
     assert image_keys.effective_versions(v, AMD64)["UBUNTU_APT_MIRROR"] == v["UBUNTU_APT_MIRROR"]
 
 
+def test_gz_sim_version_is_platform_dependent_and_in_key():
+    # OSRF apt의 amd64와 arm64 색인 판이 달라 GZ_SIM_VERSION은 플랫폼별이다. 두 값이 모두 sim-base key에 들어가고,
+    # 빌드 인자는 각 플랫폼 값으로 간다
+    assert "GZ_SIM_VERSION" in image_keys.PLATFORM_DEPENDENT_NAMES
+    v = _versions()
+    base = _keys(v)
+    assert _keys(dict(v, GZ_SIM_VERSION_ARM64="0.0.1"))["sim-base"] != base["sim-base"]
+    assert _keys(dict(v, GZ_SIM_VERSION="0.0.1"))["sim-base"] != base["sim-base"]
+    assert image_keys.effective_versions(v, AMD64)["GZ_SIM_VERSION"] == v["GZ_SIM_VERSION"]
+    assert image_keys.effective_versions(v, ARM64)["GZ_SIM_VERSION"] == v["GZ_SIM_VERSION_ARM64"]
+
+
 def test_missing_platform_value_stops_everywhere():
     # 한 플랫폼의 줄이라도 없으면 어느 호스트에서든 key 계산과 빌드 인자 준비가 멈춘다
     v = _versions()
