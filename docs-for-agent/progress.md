@@ -67,6 +67,7 @@
 
 main 머지 뒤 확인할 것.
 
+- amd64(gz-sim 8.16.0)에서 viz 프로필의 GUI 생존과 skin 없는 Actor의 렌더링을 `docs/roadmap.md` Phase 1 수동 확인 절차(loop false Actor, dynamic_pose 구독)로 다시 확인한다. 확인한 조건은 gz-sim 8.15.0, gz-gui 8.4.0이고 amd64 새 이미지는 gz-sim 8.16.0이다(gz-gui 등 다른 gz 라이브러리의 판은 CI 로그로 확인). 8.16.0은 skin 없는 Actor의 렌더링 생성 경로를 바꿨다(gz-sim `src/rendering/SceneManager.cc`)(sim-engineer).
 - arm64 runner의 `sitl` 판정 확인: 판정 상수는 amd64에서 보정했다. arm64 runner에서는 build workflow 수동 실행(입력 `sitl`)으로 `run_sitl.sh --stack 0` 1회 통과(21 passed, 판정 구간 RTF 1.000)만 보았다. 새 key가 GHCR에 올라간 뒤 `sitl (arm64)` job의 결과(RTF, 목표 15분)와 반복 실행의 흔들림을 확인한다.
 
 문서 정리(정형, 다음 문서 정리 때).
