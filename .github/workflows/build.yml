@@ -9,7 +9,7 @@
 #   key 태그를 multi-arch index로 병합한다. packages: write는 이 job만.
 #   publish가 성공하면 sitl job이 같은 commit으로 재사용 workflow sitl.yml을 부른다(두 runner에서 GHCR key 태그를 pull해
 #   tests/sitl/run_sitl.sh). key 태그가 올라간 뒤에만 pull하게 하는 순서 고정이다. publish가 실패하거나 취소되면 sitl은
-#   skipped로 남고, 실패한 job을 다시 돌리면(re-run failed jobs) 그 뒤에 sitl도 다시 돈다. PR의 sitl은 sitl.yml이
+#   skipped로 남는다. 실패한 job을 다시 돌리면(re-run failed jobs) 그 뒤에 sitl도 도는지는 [미확인]. PR의 sitl은 sitl.yml이
 #   pull_request로 따로 돈다.
 # concurrency는 job 수준(build, publish)에 둔다. group마다 실행 중 하나와 대기 하나만 있고, 새 실행이 대기에 들어오면
 #   앞의 대기 실행은 취소된다. workflow 수준에 두면 main의 대기 구간이 앞 실행의 publish와 sitl을 합친 길이가 되고,
