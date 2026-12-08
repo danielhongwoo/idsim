@@ -7,6 +7,14 @@
 #   수동 실행의 입력 sitl이 true이면 두 runner에서 스모크 뒤에 tests/sitl/run_sitl.sh --stack 0도 돈다.
 # - main push, main의 수동 실행: 플랫폼마다 key가 없는 이미지만 빌드해 GHCR에 push하고, 두 플랫폼이 모두 성공하면
 #   key 태그를 multi-arch index로 병합한다. packages: write는 이 job만.
+#   publish가 성공하면 sitl job이 같은 commit으로 재사용 workflow sitl.yml을 부른다(두 runner에서 GHCR key 태그를 pull해
+#   tests/sitl/run_sitl.sh). key 태그가 올라간 뒤에만 pull하게 하는 순서 고정이다. publish가 실패하거나 취소되면 sitl은
+#   skipped로 남는다. 실패한 job을 다시 돌리면(re-run failed jobs) 그 뒤에 sitl도 도는지는 [미확인]. PR의 sitl은 sitl.yml이
+#   pull_request로 따로 돈다.
+# concurrency는 job 수준(build, publish)에 둔다. group마다 실행 중 하나와 대기 하나만 있고, 새 실행이 대기에 들어오면
+#   앞의 대기 실행은 취소된다. workflow 수준에 두면 main의 대기 구간이 앞 실행의 publish와 sitl을 합친 길이가 되고,
+#   job 수준에서는 publish 길이로 줄어든다. 그래도 한 publish가 도는 동안 main push가 두 번 더 오면 가운데 commit의
+#   publish는 cancelled로 끝나고 그 commit의 sitl은 돌지 않는다. 그 commit의 변경은 뒤 commit의 publish와 sitl이 시험한다.
 # 그 플랫폼의 이미지가 registry에 이미 있으면 빌드하지 않는다(tools/ci/image_keys.py, build_images.py).
 name: build
 
@@ -23,15 +31,13 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: build-${{ github.ref }}
-  # main에서는 취소하지 않는다. 큰 이미지 빌드가 중간에 끊겨 다음 실행이 처음부터 다시 하는 것을 막는다.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   build:
     name: build (no push)
     if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
       packages: read
@@ -43,9 +49,24 @@ jobs:
   publish:
     name: build and push (main)
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: publish-${{ github.ref }}
+      # 취소하지 않는다. 큰 이미지 빌드가 중간에 끊겨 다음 실행이 처음부터 다시 하는 것을 막는다.
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/build-images.yml
     with:
       push: true
+
+  sitl:
+    # 이름을 sitl, sitl (arm64)와 다르게 둔다. PR에서는 이 job이 skipped check로 보고되는데, 같은 이름이면 필수 검사를
+    # 판정 없이 채울 수 있다.
+    name: sitl after publish (main)
+    # needs의 기본 조건(success)으로 publish가 성공했을 때만 돈다. PR에서는 publish가 skipped라 이 job도 skipped다.
+    needs: publish
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/sitl.yml
