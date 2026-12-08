@@ -95,7 +95,9 @@ main 머지 뒤 확인할 것.
 빌드와 CI.
 
 - `sitl.yml`은 GHCR에서 이미지 key로 pull하므로 이미지 key가 바뀌는 PR은 PR의 `sitl`이 pull에서 실패한다. 머지 전 확인 수단은 build job이 빌드한 이미지로 두 runner에서 도는 스모크 네 단계와, build workflow 수동 실행의 입력 `sitl`로 도는 `tests/sitl/run_sitl.sh --stack 0`이다. main의 `sitl`은 publish 뒤에 불리므로 다시 돌릴 필요가 없다. publish가 실패하면 main의 `sitl`은 skipped로 남고, build의 실패한 job을 다시 돌리면 publish 뒤에 따라 돈다.
-- main의 `sitl`이 build에서 부르는 구조(`sitl after publish (main) / sitl`)로 처음 도는지, build의 concurrency를 job 수준으로 옮긴 뒤 main build가 취소되지 않는지 머지 뒤 첫 main 실행에서 확인한다(devops-engineer).
+- 이 구조를 머지하기 전에 PR에서 확인한다(devops-engineer): commit을 연달아 두 번 push했을 때 job 수준 `cancel-in-progress`가 재사용 workflow를 부르는 build job의 하위 job(images matrix)까지 전처럼 취소하는지, PR에서 건너뛴 check가 `sitl after publish (main)` 하나뿐이고 필수 검사 `sitl`, `sitl (arm64)`는 `sitl.yml`에서 전처럼 보고되는지.
+- main의 `sitl`이 build에서 부르는 구조(`sitl after publish (main) / sitl`)로 처음 도는지, `changes` job이 event를 push로 보고 건너뛰지 않는지, build의 concurrency를 job 수준으로 옮긴 뒤 main build가 취소되지 않는지 머지 뒤 첫 main 실행에서 확인한다(devops-engineer).
+- 한 publish가 도는 동안 main push가 두 번 더 오면 가운데 commit은 publish가 cancelled가 되고 `sitl`도 돌지 않는다(concurrency group의 대기는 하나뿐). 그 commit의 변경은 뒤 commit의 `sitl`이 시험한다. 이 손실을 받아들일지 architect와 정한다. 대안인 `concurrency.queue: max`(대기 최대 100)는 문서에 있으나 actionlint 1.7.12가 이 key를 거부하므로 지금은 쓰지 않는다(devops-engineer, architect).
 - 같은 key로 두 번째 main build가 돌 때 이미지 5종이 모두 SKIP되는지 확인한다(devops-engineer).
 - clang-tidy가 `px4_topics.hpp`, `px4_io.hpp`를 보지 않는다. `tools/ros_ws.sh tidy`의 대상 0개 통과를 `ci`에서 바꿀지(ros2-engineer, devops-engineer).
 - 비결정 빌드 요소(ros.key, gazebo.gpg URL, apt 저장소 상태, pip 인덱스)는 이미지 key에 들어가지 않는다. apt `Acquire::Retries` 미적용이라 미러 장애나 동기화 시차로 apt 단계가 실패할 수 있다.
